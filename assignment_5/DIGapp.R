@@ -1,6 +1,8 @@
 library(magrittr)
 library(dplyr)
 library(ggplot2)
+install.packages("DT")
+library(DT)
 library(shiny)
 
 # read in dig dataset, selecting columns
@@ -18,6 +20,9 @@ for(i in dig_fact){
 ui <- fluidPage(
   title = "Digoxin Trial Explorer",
   plotOutput("plot"),
+  hr(),
+  #adding table
+  DTOutput("table"),
   hr(),
   
   fluidRow(
@@ -108,6 +113,11 @@ server <- function(input, output) {
     
     # output graph
     print(p)
+  })
+  
+  #table stuff
+  output$table <- renderDataTable({
+    plot.df()
   })
 }
 

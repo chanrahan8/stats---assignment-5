@@ -24,14 +24,19 @@ ui <- fluidPage(
     column(4,
            h4("Digoxin Trial Explorer"),
            sliderInput("sampleSize", "Sample Size",
-                       min = 500, max = 6800, value = 3000,
+                       min = 1000, max = 6800, value = 3000,
                        step = 200),
            br(),
-           checkboxInput("smooth", "Smooth")),
+           
+           checkboxInput("smooth", "Smooth"),
+           checkboxInput("jitter", "Jitter")),
+    
     column(4,
            selectInput("x", "X", names(DIG)),
            selectInput("y", "Y", names(DIG)),
            selectInput("color", "Color",c("None", names(DIG)))),
+    
+    #setting facet elements
     column(4,
            selectInput("facet_row", "Facet Row",
                        c(None=".", names(DIG[sapply(DIG, is.factor)]))),
@@ -45,7 +50,7 @@ server <- function(input, output) {
   
   # sample size based of slider
   plot.df <- reactive({
-    DIG[sample(nrow(DIG), input$sampleSize),]
+    DIG[sample(nrow(DIG), min(input$sampleSize, nrow(DIG))),]
   })
   
   # plot stuff
@@ -83,7 +88,8 @@ server <- function(input, output) {
         p <- p + geom_boxplot() 
       }
       else{
-        p <- p + geom_bar(position = "dodge")
+        p <- p + geom_col()
+  
       }
     }
     
@@ -95,6 +101,10 @@ server <- function(input, output) {
       p <- p + facet_grid(facets)
     if (input$smooth)
       p <- p + geom_smooth()
+      if (input$jitter)
+      p <- p +geom_jitter()
+    
+
     
     # output graph
     print(p)

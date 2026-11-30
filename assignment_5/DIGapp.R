@@ -31,22 +31,25 @@ ui <- fluidPage(
                  checkboxInput("jitter", "Jitter"),
                  hr(),
                  
-                selectInput("x", "X", names(DIG)),
-           selectInput("y", "Y", names(DIG)),
-           selectInput("color", "Color",c("None", names(DIG))),
+                 fluidRow(
+                column(6, selectInput("x", "X", names(DIG))),
+                column(6,selectInput("y", "Y", names(DIG)))
+                 ),
+                 selectInput("color", "Color",c("None", names(DIG))),
     
-           #setting facet elements
-           selectInput("facet_row", "Facet Row",
-                       c(None=".", names(DIG[sapply(DIG, is.factor)]))),
-           selectInput("facet_col", "Facet Column",
-                       c(None=".", names(DIG[sapply(DIG, is.factor)])))
+                 #setting facet elements
+                 fluidRow(column(6,selectInput("facet_row", "Facet Row",
+                         c(None=".", names(DIG[sapply(DIG, is.factor)])))),
+                       column(6, selectInput("facet_col", "Facet Column",
+                         c(None=".", names(DIG[sapply(DIG, is.factor)])))))
+                
+                 
            ),
   
     mainPanel(plotOutput("plot"),
               hr(),
               #adding table
               DTOutput("table")
-      
     )
   )
 )
@@ -123,3 +126,4 @@ server <- function(input, output) {
 }
 
 shinyApp(ui = ui, server = server)
+

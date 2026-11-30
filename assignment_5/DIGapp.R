@@ -25,6 +25,23 @@ ui <- fluidPage(
   h3("Treatment Summary"),
   DT::DTOutput("treatmentTable"),
   
+  hr(),
+  
+  h3("Treatment Comparison"),
+  
+  selectInput(
+    "comparisonMetric",
+    "Select metric to compare:",
+    choices = c(
+      "Mean Age",
+      "Mean BMI",
+      "Mean Systolic BP",
+      "Mortality Rate"
+    )
+  ),
+  
+  plotOutput("comparisonPlot"),
+  
   fluidRow(
     column(4,
            h4("Digoxin Trial Explorer"),
@@ -108,7 +125,7 @@ server <- function(input, output) {
 # Treatment summary table
 output$treatmentTable <- DT::renderDT({
   
-  results <- treatment_summary(DIG)
+  results <- treatment_summary(plot.df())
   
   DT::datatable(
     results,
@@ -130,6 +147,30 @@ output$treatmentTable <- DT::renderDT({
     rownames = FALSE
   )
   
+})
+
+# Treatment comparison plot
+output$comparisonPlot <- renderPlot({
+  
+  results <- treatment_summary(plot.df())
+  
+  metric_col <- switch(
+    input$comparisonMetric,
+    "Mean Age" = "mean_age",
+    "Mean BMI" = "mean_bmi",
+    "Mean Systolic BP" = "mean_sysbp",
+    "Mortality Rate" = "mortality_rate"
+  )
+  
+  ggplot(results, aes(x = treatment_group, y = .data[[metric_col]], fill = treatment_group)) +
+    geom_col() +
+    scale_fill_manual(values = c("Placebo" = "steelblue", "Digoxin" = "orange")) +
+    labs(
+      x = "Treatment Group",
+      y = input$comparisonMetric,
+      title = paste(input$comparisonMetric, "by Treatment Group")
+    ) +
+    theme_minimal()
 })
 }
 

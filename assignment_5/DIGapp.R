@@ -3,6 +3,8 @@ library(dplyr)
 library(ggplot2)
 library(shiny)
 
+source("../R/data_analysis.R")
+print(getwd())
 # read in dig dataset, selecting columns
 DIG <- read.csv("DIG.csv")
 DIG <- DIG %>% 
@@ -19,6 +21,9 @@ ui <- fluidPage(
   title = "Digoxin Trial Explorer",
   plotOutput("plot"),
   hr(),
+  
+  h3("Treatment Summary"),
+  DT::DTOutput("treatmentTable"),
   
   fluidRow(
     column(4,
@@ -99,6 +104,35 @@ server <- function(input, output) {
     # output graph
     print(p)
   })
+
+# Treatment summary table
+output$treatmentTable <- DT::renderDT({
+  
+  results <- treatment_summary(DIG)
+  
+  DT::datatable(
+    results,
+    colnames = c(
+      "Treatment Group",
+      "Patients",
+      "Mean Age",
+      "Mean BMI",
+      "Mean Systolic BP",
+      "Deaths",
+      "Mortality Rate (%)"
+    ),
+    options = list(
+      pageLength = 5,
+      searching = FALSE,
+      lengthChange = FALSE,
+      info = FALSE
+    ),
+    rownames = FALSE
+  )
+  
+})
 }
+
+
 
 shinyApp(ui = ui, server = server)

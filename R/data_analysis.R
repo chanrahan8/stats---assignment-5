@@ -13,5 +13,10 @@ treatment_summary <- function(data) {
       deaths = sum(as.character(DEATH) == "1", na.rm = TRUE),
       mortality_rate = round((deaths / n_patients) * 100, 1),
       .groups = "drop"
-    )
+    ) %>%
+    mutate(
+      treatment_group = ifelse(TRTMT == 0, "Placebo", "Digoxin")
+    ) %>%
+    select(treatment_group, everything(), -TRTMT)
 }
+

@@ -19,37 +19,38 @@ for(i in dig_fact){
 
 ui <- fluidPage(
   title = "Digoxin Trial Explorer",
-  plotOutput("plot"),
-  hr(),
-  #adding table
-  DTOutput("table"),
-  hr(),
-  
-  fluidRow(
-    column(4,
-           h4("Digoxin Trial Explorer"),
-           sliderInput("sampleSize", "Sample Size",
-                       min = 1000, max = 6800, value = 3000,
-                       step = 200),
-           br(),
-           
-           checkboxInput("smooth", "Smooth"),
-           checkboxInput("jitter", "Jitter")),
-    
-    column(4,
-           selectInput("x", "X", names(DIG)),
+  #putting slider and checkboxes to sidepanel
+  sidebarLayout(
+    sidebarPanel(h4("Digoxin Trial Explorer"),
+                 sliderInput("sampleSize", "Sample Size",
+                             min = 1000, max = 6800, value = 3000,
+                             step = 200),
+                 br(),
+                 
+                 checkboxInput("smooth", "Smooth"),
+                 checkboxInput("jitter", "Jitter"),
+                 hr(),
+                 
+                selectInput("x", "X", names(DIG)),
            selectInput("y", "Y", names(DIG)),
-           selectInput("color", "Color",c("None", names(DIG)))),
+           selectInput("color", "Color",c("None", names(DIG))),
     
-    #setting facet elements
-    column(4,
+           #setting facet elements
            selectInput("facet_row", "Facet Row",
                        c(None=".", names(DIG[sapply(DIG, is.factor)]))),
            selectInput("facet_col", "Facet Column",
-                       c(None=".", names(DIG[sapply(DIG, is.factor)]))))
+                       c(None=".", names(DIG[sapply(DIG, is.factor)])))
+           ),
+  
+    mainPanel(plotOutput("plot"),
+              hr(),
+              #adding table
+              DTOutput("table")
+      
+    )
   )
-
 )
+
 
 server <- function(input, output) {
   

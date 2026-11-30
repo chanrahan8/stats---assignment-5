@@ -8,7 +8,17 @@ library(shiny)
 # read in dig dataset, selecting columns
 DIG <- read.csv("DIG.csv")
 DIG <- DIG %>% 
-  select(ID, TRTMT, AGE, SEX, BMI, KLEVEL, CREAT, DIABP, SYSBP, HYPERTEN, CVD, WHF, DIG, HOSP, HOSPDAYS, DEATH, DEATHDAY)
+  select(ID, TRTMT, AGE, SEX, BMI, KLEVEL, CREAT, DIABP, SYSBP, HYPERTEN, CVD, WHF, DIG, HOSP, HOSPDAYS, DEATH, DEATHDAY) %>%
+  #adding labels to variables
+  mutate( 
+    TRTMT = if ("TRTMT" %in% names(.)) factor(TRTMT, levels = c(0,1), labels = c("Placebo", "Treatment")) else TRTMT,
+    SEX = if("SEX" %in% names(.)) factor(SEX, levels = c(1 , 2), labels = c("Male", "Female")) else SEX,
+    DEATH =if("DEATH" %in% names(.)) factor(DEATH, levels = c(0,1), labels = c("Alive", "Death")) else DEATH,
+    across(
+      any_of(c("HYPETEN", "CVD", "WHF", "DIG", "HOSP")),
+      ~ factor(.x, levels = c(0,1), labels = c("No", "Yes"))
+    )
+  )
 
 # setting factors
 dig_fact <- c("ID", "TRTMT", "SEX", "HYPERTEN", "CVD", "WHF", "DIG", "HOSP", "DEATH")
@@ -16,6 +26,8 @@ for(i in dig_fact){
   DIG[, i] <- as.factor(DIG[, i])
 }
 
+#column names for facet grip
+factor_cols <- names(DIG)[sapply(DIG, is.factor)]
 
 ui <- fluidPage(
   title = "Digoxin Trial Explorer",
@@ -41,7 +53,7 @@ ui <- fluidPage(
                  fluidRow(column(6,selectInput("facet_row", "Facet Row",
                          c(None=".", names(DIG[sapply(DIG, is.factor)])))),
                        column(6, selectInput("facet_col", "Facet Column",
-                         c(None=".", names(DIG[sapply(DIG, is.factor)])))))
+                         c(None=".", factor_cols))))
                 
                  
            ),

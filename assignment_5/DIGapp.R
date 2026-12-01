@@ -1,4 +1,3 @@
-install.packages("labelled")
 library(labelled)
 library(magrittr)
 library(dplyr)
@@ -7,7 +6,7 @@ library(DT)
 library(shiny)
 library(labelled)
 library(plotly)
-
+library(shinydashboard)
 
 
 # read in dig dataset, selecting columns
@@ -69,21 +68,19 @@ var_labels <- c("Treatment group" = "TRTMT",
 #column names for facet grip
 factor_cols <- names(DIG)[sapply(DIG, is.factor)]
 
-ui <- fluidPage(
-  title = "Digoxin Trial Explorer",
+ui <- dashboardPage(
+  dashboardHeader(title = "Digoxin Trial Explorer", 
+                  titleWidth = 250),
   #putting slider and checkboxes to sidepanel
-  sidebarLayout(
-    sidebarPanel(h4("Digoxin Trial Explorer"),
-                 sliderInput("sampleSize", "Sample Size",
-                             min = 1000, max = 6800, value = 3000,
-                             step = 200),
-                 br(),
-                 
-                 checkboxInput("smooth", "Smooth"),
-                 checkboxInput("jitter", "Jitter"),
-                 hr(),
-                 
-                 fluidRow(
+  dashboardSidebar(
+      sliderInput("sampleSize", "Sample Size", 
+                  min = 1000, 
+                  max = 6800, 
+                  value = 3000, 
+                  step = 200),
+      checkboxInput("smooth", "Smooth"),
+      checkboxInput("jitter", "Jitter"),
+      fluidRow(
                 column(6, selectInput("x", "X", choices = var_labels)),
                 column(6,selectInput("y", "Y", choices = var_labels)
                  ),
@@ -94,29 +91,36 @@ ui <- fluidPage(
                          c(None=".", names(DIG[sapply(DIG, is.factor)])))),
                        column(6, selectInput("facet_col", "Facet Column",
                          c(None=".", factor_cols)))),
+      # sidebar width
+      width = 250
                  
            ),
   
-    mainPanel(plotOutput("plot",
-                         click = "plot1_click",
-                         brush = brushOpts(id = "plot1_brush")
-    ),
-              hr(),
-              fluidRow(
-                column(width = 6,
-                       h4("Points near click"),
-                       verbatimTextOutput("click_info")
-                ),
-                column(width = 6,
-                       h4("Brushed points"),
-                       verbatimTextOutput("brush_info"),
-                ),
-              #adding table
-              DTOutput("table")
-    )
-  )
-)
-)
+    dashboardBody(
+      tabBox(width = 12, id = "tabs",
+             tabPanel("Plot", 
+                      fluidRow(box(width=12, title = "Plot", collapsible = TRUE, status = "warning", solidHeader = TRUE,
+                                   plotOutput("plot",
+                                              click = "plot1_click",
+                                              brush = brushOpts(id = "plot1_brush")),
+                                   
+                                   ),column(width = 6,
+                                            h4("Points near click"),
+                                            verbatimTextOutput("click_info")
+                                   ),
+                               column(width = 6,
+                                      h4("Brushed points"),
+                                      verbatimTextOutput("brush_info"))
+             )),
+             tabPanel("Data", 
+                      fluidRow(
+                        box(width=12, title = "Data", collapsible = TRUE, status = "warning", solidHeader = TRUE,
+                            dataTableOutput("table")) 
+                      )
+                      
+             )
+      )
+))
 
 #matching label to checkboxes
 get_lbl <- function(val) {
@@ -180,7 +184,7 @@ server <- function(input, output) {
     
     # aesthetic options
     if (input$color != 'None')
-      p <- p + aes_string(fill=input$color)
+      p <- p + aes_string(fill=input$color, colour =input$color)
     facets <- paste(input$facet_row, '~', input$facet_col)
     if (facets != '. ~ .')
       p <- p + facet_grid(facets)

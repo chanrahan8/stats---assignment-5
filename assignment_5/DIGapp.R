@@ -3,7 +3,7 @@ library(dplyr)
 library(ggplot2)
 library(shiny)
 
-source("../R/data_analysis.R")
+
 print(getwd())
 # read in dig dataset, selecting columns
 DIG <- read.csv("DIG.csv")
@@ -21,24 +21,6 @@ ui <- fluidPage(
   title = "Digoxin Trial Explorer",
   plotOutput("plot"),
   hr(),
-  
-  h3("Treatment Summary"),
-  DT::DTOutput("treatmentTable"),
-  
-  hr(),
-  
-  h3("Treatment Comparison"),
-  
-  selectInput(
-    "comparisonMetric",
-    "Select metric to compare:",
-    choices = c(
-      "Mean Age",
-      "Mean BMI",
-      "Mean Systolic BP",
-      "Mortality Rate"
-    )
-  ),
   
   plotOutput("comparisonPlot"),
   
@@ -122,56 +104,7 @@ server <- function(input, output) {
     print(p)
   })
 
-# Treatment summary table
-output$treatmentTable <- DT::renderDT({
-  
-  results <- treatment_summary(plot.df())
-  
-  DT::datatable(
-    results,
-    colnames = c(
-      "Treatment Group",
-      "Patients",
-      "Mean Age",
-      "Mean BMI",
-      "Mean Systolic BP",
-      "Deaths",
-      "Mortality Rate (%)"
-    ),
-    options = list(
-      pageLength = 5,
-      searching = FALSE,
-      lengthChange = FALSE,
-      info = FALSE
-    ),
-    rownames = FALSE
-  )
-  
-})
 
-# Treatment comparison plot
-output$comparisonPlot <- renderPlot({
-  
-  results <- treatment_summary(plot.df())
-  
-  metric_col <- switch(
-    input$comparisonMetric,
-    "Mean Age" = "mean_age",
-    "Mean BMI" = "mean_bmi",
-    "Mean Systolic BP" = "mean_sysbp",
-    "Mortality Rate" = "mortality_rate"
-  )
-  
-  ggplot(results, aes(x = treatment_group, y = .data[[metric_col]], fill = treatment_group)) +
-    geom_col() +
-    scale_fill_manual(values = c("Placebo" = "steelblue", "Digoxin" = "orange")) +
-    labs(
-      x = "Treatment Group",
-      y = input$comparisonMetric,
-      title = paste(input$comparisonMetric, "by Treatment Group")
-    ) +
-    theme_minimal()
-})
 }
 
 

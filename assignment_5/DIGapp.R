@@ -1,30 +1,70 @@
+install.packages("labelled")
+library(labelled)
 library(magrittr)
 library(dplyr)
 library(ggplot2)
 library(DT)
 library(shiny)
+library(labelled)
 library(plotly)
+
+
 
 # read in dig dataset, selecting columns
 DIG <- read.csv("DIG.csv")
 DIG <- DIG %>% 
   select(ID, TRTMT, AGE, SEX, BMI, KLEVEL, CREAT, DIABP, SYSBP, HYPERTEN, CVD, WHF, DIG, HOSP, HOSPDAYS, DEATH, DEATHDAY) %>%
   #adding labels to variables
-  mutate( 
-    TRTMT = if ("TRTMT" %in% names(.)) factor(TRTMT, levels = c(0,1), labels = c("Placebo", "Treatment")) else TRTMT,
-    SEX = if("SEX" %in% names(.)) factor(SEX, levels = c(1 , 2), labels = c("Male", "Female")) else SEX,
-    DEATH =if("DEATH" %in% names(.)) factor(DEATH, levels = c(0,1), labels = c("Alive", "Death")) else DEATH,
+  mutate(
+    ID = factor(ID),
+    TRTMT = factor(TRTMT, levels = c(0, 1), labels = c("Placebo", "Treatment")),
+    SEX = factor(case_when(
+      is.numeric(SEX) & SEX == 1 ~ "Male",
+      is.numeric(SEX) & SEX == 2 ~ "Female",
+      TRUE ~ as.character(SEX)
+    )),
+    DEATH = factor(case_when(
+      is.numeric(DEATH) & DEATH == 0 ~ "Alive",
+      is.numeric(DEATH) & DEATH == 1 ~ "Death",
+      TRUE ~ as.character(DEATH)
+    )),
     across(
-      any_of(c("HYPETEN", "CVD", "WHF", "DIG", "HOSP")),
-      ~ factor(.x, levels = c(0,1), labels = c("No", "Yes"))
+      c(HYPERTEN, CVD, WHF, DIG, HOSP),
+      ~ factor(case_when(
+        is.numeric(.x) & .x == 0 ~ "No",
+        is.numeric(.x) & .x == 1 ~ "Yes",
+        TRUE ~ as.character(.x)
+      ))
     )
   )
+
+table(DIG$TRTMT, useNA = "ifany")
+
+
 
 # setting factors
 dig_fact <- c("ID", "TRTMT", "SEX", "HYPERTEN", "CVD", "WHF", "DIG", "HOSP", "DEATH")
 for(i in dig_fact){
   DIG[, i] <- as.factor(DIG[, i])
 }
+#variable labels
+var_labels <- c("Treatment group" = "TRTMT",
+                "Age" = "AGE",
+                "Sex" = "SEX",
+                "Body Mass Index (kg/M*M)" = "BMI",
+                "Serum Potassium Level" = "KLEVEL",
+                "Serum Creatine (mg/dL)" = "CREAT",
+                "Diastolic BP (mmHg)" = "DIABP",
+                "Systolic BP (mmHg)" = "SYSBP",
+                "Hypertension History" = "HYPERTEN",
+                "Cardiovascular Disease" = "CVD",
+                "Worsening Heart Failure" = "WHF",
+                "Digoxin Toxicity" = "DIG",
+                "Any Hospitalization" = "HOSP",
+                "Days spent in Hospital" = "HOSPDAYS",
+                "Vital status" = "DEATH",
+                "Days till last follow-up or death" = "DEATHDAY"
+)
 
 #column names for facet grip
 factor_cols <- names(DIG)[sapply(DIG, is.factor)]
@@ -44,10 +84,10 @@ ui <- fluidPage(
                  hr(),
                  
                  fluidRow(
-                column(6, selectInput("x", "X", names(DIG))),
-                column(6,selectInput("y", "Y", names(DIG)))
+                column(6, selectInput("x", "X", choices = var_labels)),
+                column(6,selectInput("y", "Y", choices = var_labels)
                  ),
-                 selectInput("color", "Color",c("None", names(DIG))),
+                 selectInput("color", "Color",choices = c("None"= "None", var_labels))),
     
                  #setting facet elements
                  fluidRow(column(6,selectInput("facet_row", "Facet Row",
@@ -77,6 +117,18 @@ ui <- fluidPage(
   )
 )
 )
+
+#matching label to checkboxes
+get_lbl <- function(val) {
+  if (is.null(val) || length(val) == 0 || val %in% c("None", ".")) {
+    return(NULL)
+  }
+  idx <- match(val, var_labels)
+  if (is.na(idx)) {
+    return(NULL)
+  }
+  names(var_labels)[idx]
+}
 
 server <- function(input, output) {
   
@@ -136,6 +188,12 @@ server <- function(input, output) {
       p <- p + geom_smooth()
       if (input$jitter)
       p <- p +geom_jitter()
+    
+    #axes labels
+    p <- p + labs(x = get_lbl(input$x),
+                  y = get_lbl(input$y),
+                  fill = get_lbl(input$color)
+    )
     
     # output graph
     p

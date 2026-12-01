@@ -1,9 +1,9 @@
 library(magrittr)
 library(dplyr)
 library(ggplot2)
-install.packages("DT")
 library(DT)
 library(shiny)
+library(plotly)
 
 # read in dig dataset, selecting columns
 DIG <- read.csv("DIG.csv")
@@ -53,19 +53,30 @@ ui <- fluidPage(
                  fluidRow(column(6,selectInput("facet_row", "Facet Row",
                          c(None=".", names(DIG[sapply(DIG, is.factor)])))),
                        column(6, selectInput("facet_col", "Facet Column",
-                         c(None=".", factor_cols))))
-                
+                         c(None=".", factor_cols)))),
                  
            ),
   
-    mainPanel(plotOutput("plot"),
+    mainPanel(plotOutput("plot",
+                         click = "plot1_click",
+                         brush = brushOpts(id = "plot1_brush")
+    ),
               hr(),
+              fluidRow(
+                column(width = 6,
+                       h4("Points near click"),
+                       verbatimTextOutput("click_info")
+                ),
+                column(width = 6,
+                       h4("Brushed points"),
+                       verbatimTextOutput("brush_info"),
+                ),
               #adding table
               DTOutput("table")
     )
   )
 )
-
+)
 
 server <- function(input, output) {
   
@@ -94,6 +105,7 @@ server <- function(input, output) {
       }
     }
     
+    
     p <- ggplot(plot.df(), aes_string(x=input$x, y=input$y))
     
     # choosing which type of plot
@@ -116,7 +128,7 @@ server <- function(input, output) {
     
     # aesthetic options
     if (input$color != 'None')
-      p <- p + aes_string(color=input$color)
+      p <- p + aes_string(fill=input$color)
     facets <- paste(input$facet_row, '~', input$facet_col)
     if (facets != '. ~ .')
       p <- p + facet_grid(facets)
@@ -125,11 +137,18 @@ server <- function(input, output) {
       if (input$jitter)
       p <- p +geom_jitter()
     
-
-    
     # output graph
-    print(p)
+    p
   })
+  
+  # interactive stuff
+    output$click_info <- renderPrint({
+      nearPoints(DIG, input$plot1_click, addDist = TRUE)
+    })
+    output$brush_info <- renderPrint({
+      brushedPoints(DIG, input$plot1_brush)
+    })
+ 
   
   #table stuff
   output$table <- renderDataTable({

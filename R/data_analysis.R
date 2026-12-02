@@ -132,7 +132,7 @@ mortality_summary <- function(df) {
       .groups = "drop")
 }
 
-
+an_vars <- c(an_num_vars, an_cat_vars)
 
 analysisServer <- function(id, dig) {
   moduleServer(id, function(input, output, session) {
@@ -154,18 +154,18 @@ analysisServer <- function(id, dig) {
     
     km <- reactive({
       req(input$km_ep, input$km_strata)
-      run_km(d(), an_endpoints[[input$km_ep]], input$km_strata, input$km_cum)
+      run_km(d(), an_endpoints[[input$km_ep]], input$km_strata, isTRUE(input$km_cum))
     })
     
     output$km_plot <- renderPlot({
       k <- km()
       p <- ggplot(k$data, aes(time / 365.25, estimate, colour = strata, fill = strata))
-      if (input$km_ci) p <- p + geom_ribbon(aes(ymin = conf.low, ymax = conf.high),
+      if (isTRUE(input$km_ci)) p <- p + geom_ribbon(aes(ymin = conf.low, ymax = conf.high),
                                             alpha = 0.15, colour = NA)
       p + geom_step(linewidth = 1) +
         scale_y_continuous(limits = c(0, 1), labels = scales::percent) +
         labs(x = "Years since randomization",
-             y = if (input$km_cum) "Cumulative incidence" else "Event-free probability",
+             y = if (isTRUE(input$km_cum)) "% of patients with the event so far" else "% of patients still event-free",
              title = input$km_ep, colour = NULL, fill = NULL) +
         theme_minimal(base_size = 14) + theme(legend.position = "bottom")
     })

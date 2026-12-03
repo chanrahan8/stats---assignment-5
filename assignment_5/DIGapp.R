@@ -75,6 +75,7 @@ ui <- dashboardPage(
   dashboardSidebar(
     sidebarMenu(
       id = "tabs",
+      menuItem("General Info", tabName = "overview_tab", icon = icon("info-circle"), selected = TRUE),
       menuItem("Variable Interaction Plots", tabName = "plot_tab", icon = icon("chart-bar")),
       menuItem("Filtered Data Table", tabName ="table_tab", icon = icon("table") )
     ),
@@ -95,6 +96,7 @@ ui <- dashboardPage(
       selectInput("facet_row", "Facet Row", c("None"= "None", var_labels)),
       selectInput("facet_col", "Facet Column",c("None"= "None", var_labels)),
                  
+      
            ),
     conditionalPanel(
       condition = "input.tabs == 'table_tab'",
@@ -110,6 +112,32 @@ ui <- dashboardPage(
   
   dashboardBody(
     tabItems(
+      tabItem(
+        #adding gen info tab
+        tabName = "overview_tab",
+          fluidRow(
+            valueBoxOutput("vbox_total_n", width = 4),
+            valueBoxOutput("vbox_trtmt_pct", width = 4),
+            valueBoxOutput("vbox_mean_age", width = 4)
+          ),
+          fluidRow(
+            valueBoxOutput("vbox_female_pct", width = 4),
+            valueBoxOutput("vbox_tox_pct", width = 4),
+            valueBoxOutput("vbox_death_pct", width = 4)
+        ),
+        fluidRow(
+          box(
+            title = "General Information",
+            width = 12,
+            p("The Digoxin Trial Explorer allows to you inspect clinical and demographic variables from the DIG dataset across variable interaction plots and a filterable table."),
+            tags$ul(
+              tags$li(strong("1. General Information:"), " Summary statistics and an overview of the app."),
+              tags$li(strong("2. Variable Interaction Plots:"), " Interactive plots that display interactions between selectable X and Y variables. Options for colour selection, jitter and smooth elements are included."),
+              tags$li(strong("3. Filtered Data Table:"), "Table that allows to filter for a chosen variable from sidebar or per-column filters.")
+            )
+          )
+        )
+        ),
       tabItem(
         tabName = "plot_tab",
         fluidRow(
@@ -151,6 +179,7 @@ ui <- dashboardPage(
   )
 )
 
+
 #matching label to checkboxes
 get_lbl <- function(val) {
   if (is.null(val) || length(val) == 0 || val %in% c("None", ".")) {
@@ -164,6 +193,70 @@ get_lbl <- function(val) {
 }
 
 server <- function(input, output,session) {
+  
+  #general info value boxes
+  output$vbox_total_n <- renderValueBox({
+    valueBox(
+      value = nrow(DIG),
+      subtitle = "Total Participants",
+      icon = icon("users"),
+      color = "green"
+    )
+  })
+  
+  output$vbox_trtmt_pct <- renderValueBox({
+    trt_n <- sum(DIG$TRTMT == "Treatment", na.rm = TRUE)
+    trt_pct <- round(100 * trt_n / nrow(DIG), 1)
+    valueBox(
+      value = paste0(trt_pct, "%"),
+      subtitle = "Assigned to Treatment",
+      icon = icon("pills"),
+      color = "yellow"
+    )
+  })
+  
+  output$vbox_female_pct <- renderValueBox({
+    fem_n <- sum(DIG$SEX == "Female", na.rm = TRUE)
+    fem_pct <- round(100 * fem_n / nrow(DIG), 1)
+    valueBox(
+      value = paste0(fem_pct, "%"),
+      subtitle = "Female Participants",
+      icon = icon("venus"),
+      color = "purple"
+    )
+  })
+  
+  output$vbox_mean_age <- renderValueBox({
+    avg_age <- round(mean(DIG$AGE, na.rm = TRUE), 1)
+    valueBox(
+      value = paste(avg_age, "yrs"),
+      subtitle = "Mean Age",
+      icon = icon("birthday-cake"),
+      color = "light-blue"
+    )
+  })
+  
+  output$vbox_tox_pct <- renderValueBox({
+    tox_n <- sum(DIG$DIG == "Yes", na.rm = TRUE)
+    tox_pct <- round(100 * tox_n / nrow(DIG), 1)
+    valueBox(
+      value = paste0(tox_pct, "%"),
+      subtitle = "Digoxin Toxicity",
+      icon = icon("exclamation-triangle"),
+      color = "orange"
+    )
+  })
+  
+  output$vbox_death_pct <- renderValueBox({
+    dth_n <- sum(DIG$DEATH == "Death", na.rm = TRUE)
+    dth_pct <- round(100 * dth_n / nrow(DIG), 1)
+    valueBox(
+      value = paste0(dth_pct, "%"),
+      subtitle = "Recorded Deaths",
+      icon = icon("heartbeat"),
+      color = "red"
+    )
+  })
   
   # sample size based of slider
   plot.df <- reactive({
@@ -315,4 +408,7 @@ server <- function(input, output,session) {
 
 
 shinyApp(ui = ui, server = server)
+   
+
+
 

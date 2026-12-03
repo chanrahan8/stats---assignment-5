@@ -132,6 +132,30 @@ mortality_summary <- function(df) {
       .groups = "drop")
 }
 
+an_adverse <- c("Digoxin toxicity hospitalization" = "DIG",
+                "Supraventricular arrhythmia"      = "SVA",
+                "Ventricular arrhythmia"           = "VENA",
+                "Unstable angina"                  = "UANG",
+                "Myocardial infarction"            = "MI",
+                "Stroke"                           = "STRK",
+                "Respiratory infection"            = "RINF",
+                "Other non-cardiac"                = "OTH")
+
+# function to find if digoxin causes more harm
+
+run_adverse <- function(df) {
+  do.call(rbind, lapply(names(an_adverse), function(nm) {
+    tab <- table(df$TRTMT, factor(df[[an_adverse[[nm]]]], levels = 0:1))
+    n <- rowSums(tab); e <- tab[, "1"]
+    data.frame(Outcome = nm,
+               Placebo = sprintf("%d (%.1f%%)", e[1], 100 * e[1] / n[1]),
+               Digoxin = sprintf("%d (%.1f%%)", e[2], 100 * e[2] / n[2]),
+               `Risk difference (pct. points)` = round(100 * (e[2] / n[2] - e[1] / n[1]), 2),
+               `p (Fisher)` = {p <- fisher.test(tab)$p.value; ifelse(p < 0.001, "<0.001", sprintf("%.3f", p))},
+               check.names = FALSE, row.names = NULL)
+  }))
+}
+
 an_vars <- c(an_num_vars, an_cat_vars)
 
 analysisServer <- function(id, dig) {
@@ -183,6 +207,12 @@ analysisServer <- function(id, dig) {
     
     output$mort_table <- renderDT({
       datatable(mortality_summary(d()), rownames = FALSE, options = list(dom = "t"))
+    })
+    
+    # output for the adverse events function
+    
+    output$ae_table <- renderDT({
+      datatable(run_adverse(d()), rownames = FALSE, options = list(dom = "t"))
     })
     
     

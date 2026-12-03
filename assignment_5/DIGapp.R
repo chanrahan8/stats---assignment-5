@@ -73,6 +73,14 @@ ui <- dashboardPage(
                   titleWidth = 250),
   #putting slider and checkboxes to sidepanel
   dashboardSidebar(
+    sidebarMenu(
+      id = "tabs",
+      menuItem("Variable Interaction Plots", tabName = "plot_tab", icon = icon("chart-bar")),
+      menuItem("Filtered Data Table", tabName ="table_tab", icon = icon("table") )
+    ),
+    hr(),
+    conditionalPanel(
+      condition = "input.tabs == 'plot_tab'",
       sliderInput("sampleSize", "Sample Size", 
                   min = 1000, 
                   max = 6800, 
@@ -80,47 +88,68 @@ ui <- dashboardPage(
                   step = 200),
       checkboxInput("smooth", "Smooth"),
       checkboxInput("jitter", "Jitter"),
-      fluidRow(
-                column(6, selectInput("x", "X", choices = var_labels)),
-                column(6,selectInput("y", "Y", choices = var_labels)
-                 ),
-                 selectInput("color", "Color",choices = c("None"= "None", var_labels))),
-    
-                 #setting facet elements
-                 fluidRow(column(6,selectInput("facet_row", "Facet Row",
-                         c(None=".", names(DIG[sapply(DIG, is.factor)])))),
-                       column(6, selectInput("facet_col", "Facet Column",
-                         c(None=".", factor_cols)))),
-      # sidebar width
-      width = 250
+      hr(),
+      selectInput("x", "X", choices = var_labels),
+      selectInput("y", "Y", choices = var_labels),
+      selectInput("color", "Color",choices = c("None"= "None", var_labels)),
+      selectInput("facet_row", "Facet Row", c("None"= "None", var_labels)),
+      selectInput("facet_col", "Facet Column",c("None"= "None", var_labels)),
                  
            ),
-  
-    dashboardBody(
-      tabBox(width = 12, id = "tabs",
-             tabPanel("Plot", 
-                      fluidRow(box(width=12, title = "Plot", collapsible = TRUE, status = "warning", solidHeader = TRUE,
-                                   plotOutput("plot",
-                                              click = "plot1_click",
-                                              brush = brushOpts(id = "plot1_brush")),
-                                   
-                                   ),column(width = 6,
-                                            h4("Points near click"),
-                                            verbatimTextOutput("click_info")
-                                   ),
-                               column(width = 6,
-                                      h4("Brushed points"),
-                                      verbatimTextOutput("brush_info"))
-             )),
-             tabPanel("Data", 
-                      fluidRow(
-                        box(width=12, title = "Data", collapsible = TRUE, status = "warning", solidHeader = TRUE,
-                            dataTableOutput("table")) 
-                      )
-                      
-             )
+    conditionalPanel(
+      condition = "input.tabs == 'table_tab'",
+      selectInput(
+        "filter_var", "Filter Variable", choices = c("None" = "None", var_labels),
+        selected = "None"
+        ),
+      uiOutput("dynamic_filter_ui"),
+      br(),
+      actionButton("reset_var_filter", "Clear Variable Filter")
       )
-))
+    ),
+  
+  dashboardBody(
+    tabItems(
+      tabItem(
+        tabName = "plot_tab",
+        fluidRow(
+          box(
+            title = "Variable Interaction Plot",
+            width = 12,
+            plotOutput(
+              "plot",
+              click = "plot1_click",
+              brush = brushOpts(id = "plot1_brush")
+            )
+          )
+        ),
+        fluidRow(
+          box(
+            title = "Points near click",
+            width = 6,
+            verbatimTextOutput("click_info")
+          ),
+          box(
+            title = "Brushed points",
+            width = 6,
+            verbatimTextOutput("brush_info")
+          )
+        )
+      ),
+      
+      tabItem(
+        tabName = "table_tab",
+        fluidRow(
+          box(
+            title = "Filtered Trial Table",
+            width = 12,
+            DTOutput("table")
+          )
+        )
+      )
+    )
+  )
+)
 
 #matching label to checkboxes
 get_lbl <- function(val) {
@@ -134,7 +163,7 @@ get_lbl <- function(val) {
   names(var_labels)[idx]
 }
 
-server <- function(input, output) {
+server <- function(input, output,session) {
   
   # sample size based of slider
   plot.df <- reactive({
@@ -185,9 +214,12 @@ server <- function(input, output) {
     # aesthetic options
     if (input$color != 'None')
       p <- p + aes_string(fill=input$color, colour =input$color)
-    facets <- paste(input$facet_row, '~', input$facet_col)
-    if (facets != '. ~ .')
-      p <- p + facet_grid(facets)
+    row_f <- if (input$facet_row == "None") "." else input$facet_row
+    col_f <- if (input$facet_col == "None") "." else input$facet_col
+    if (row_f != "." || col_f != ".") {
+      p <- p + facet_grid(paste(row_f, "~", col_f))
+    }
+    
     if (input$smooth)
       p <- p + geom_smooth()
       if (input$jitter)
@@ -212,11 +244,75 @@ server <- function(input, output) {
     })
  
   
-  #table stuff
-  output$table <- renderDataTable({
-    plot.df()
+  
+  #filtered table
+  observeEvent(input$reset_var_filter, {
+    updateSelectInput(session, "filter_var", selected = "None")
+  })
+  #filter based on data class
+  output$dynamic_filter_ui <- renderUI({
+    req(input$filter_var)
+    if (input$filter_var == "None") {
+      return(NULL)
+    }
+    
+    col_vec <- DIG[[input$filter_var]]
+    lbl <- get_lbl(input$filter_var)
+    
+    if (is.factor(col_vec)) {
+      lvls <- levels(col_vec)
+      selectInput(
+        inputId = "dyn_cat_filter",
+        label = paste("Filter", lbl),
+        choices = lvls,
+        selected = lvls,
+        multiple = TRUE
+      )
+    } else {
+      rng_min <- floor(min(col_vec, na.rm = TRUE))
+      rng_max <- ceiling(max(col_vec, na.rm = TRUE))
+      sliderInput(
+        inputId = "dyn_num_filter",
+        label = paste("Filter", lbl, "Range"),
+        min = rng_min,
+        max = rng_max,
+        value = c(rng_min, rng_max)
+      )
+    }
+  })
+  
+  #variable filter
+  table.df <- reactive({
+    df_sub <- plot.df()
+    v <- input$filter_var
+    
+    if (is.null(v) || v == "None") {
+      return(df_sub)
+    }
+    
+    col_vec <- df_sub[[v]]
+    
+    if (is.factor(col_vec)) {
+      if (!is.null(input$dyn_cat_filter) && length(input$dyn_cat_filter) > 0) {
+        df_sub <- df_sub[col_vec %in% input$dyn_cat_filter, , drop = FALSE]
+      }
+    } else if (is.numeric(col_vec) && !is.null(input$dyn_num_filter)) {
+      keep <- is.na(col_vec) | (col_vec >= input$dyn_num_filter[1] & col_vec <= input$dyn_num_filter[2])
+      df_sub <- df_sub[keep, , drop = FALSE]
+    }
+    
+    df_sub
+  })
+  #tabel output
+  output$table <- renderDT({
+    datatable(
+      table.df(),
+      filter = "top",
+      options = list(pageLength = 10, scrollX = TRUE)
+    )
   })
 }
+
 
 shinyApp(ui = ui, server = server)
 

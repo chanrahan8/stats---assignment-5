@@ -14,7 +14,6 @@ library(splines)
 library(survival)
 library(scales)
 
-source("data_analysis.R")
 dig <- read.csv("DIG.csv")
 
 analysisUI <- function(id) {

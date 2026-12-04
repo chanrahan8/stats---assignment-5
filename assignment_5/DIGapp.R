@@ -11,6 +11,9 @@ library(broom)
 library(stats)
 library(graphics)
 library(splines)
+library(survival)
+library(scales)
+
 source("data_analysis.R")
 dig <- read.csv("DIG.csv")
 
@@ -21,7 +24,7 @@ analysisUI <- function(id) {
     
     # Table 1
     
-    tabPanel("Baseline balance",
+    tabPanel("Variable Comparison Table",
              br(),
              fluidRow(
                column(4,
@@ -61,6 +64,7 @@ analysisUI <- function(id) {
                          textOutput(ns("km_caption"))
                          
                )
+             )
              ),
              
              # Adverse Events
@@ -68,9 +72,9 @@ analysisUI <- function(id) {
              tabPanel("Adverse events",
                       br(),
                       DTOutput(ns("ae_table")),
-                      helpText("Patients with at least one hospitalization for each cause, by arm.","A positive risk difference with a small p-value is evidence that digoxin raises the risk.")
+                      helpText("Patients with at least one hospitalization for each cause, by arm.",
+                               "A positive risk difference with a small p-value is evidence that digoxin raises the risk.")
              )
-    )
     
     
     
@@ -148,8 +152,7 @@ ui <- dashboardPage(
       menuItem("General Info", tabName = "overview_tab", icon = icon("info-circle"), selected = TRUE),
       menuItem("Variable Interaction Plots", tabName = "plot_tab", icon = icon("chart-bar")),
       menuItem("Filtered Data Table", tabName ="table_tab", icon = icon("table") ),
-      menuItem("Analysis Test", tabName = "analysis_tab", icon = icon("table-list")),
-      menuItem("Survival Analysis", tabName = "surv_tab", icon = icon("microscope"))
+      menuItem("Survival Analysis", tabName = "analysis_tab", icon = icon("microscope"))
     ),
     hr(),
     conditionalPanel(
@@ -188,7 +191,23 @@ ui <- dashboardPage(
     
     # tab for survival curve
     conditionalPanel(
-      condition = "input.tabs == 'surv_tab"
+      condition = "input.tabs == 'surv_tab'",
+      selectInput(
+        "km_ep", "What event are we tracking?",
+        choices = names(an_endpoints),
+        selected = names(an_endpoints)[1]
+      ),
+      selectInput(
+        "km_strata", "Compare groups",
+        choices = c(
+          "None" = "None", "Treatment" = "TRTMT", "Sex" = "SEX", "Race" = "RACE",
+          "NYHA class" = "FUNCTCLS", "Age group" = "AGEGRP",
+          "EF group" = "EFGRP", "Diabetes" = "DIABETES"
+        ),
+        selected = "TRTMT"
+      ),
+      checkboxInput("km_cum", "Show % who have had the event so far", TRUE),
+      checkboxInput("km_ci", "Show confidence interval", TRUE)
     )
     ),
   
@@ -262,10 +281,10 @@ ui <- dashboardPage(
         tabName = "analysis_tab",
         analysisUI("analysis")
           )
-          
-        )
       )
-    )
+  )
+)
+  
 
 
 #matching label to checkboxes
@@ -493,6 +512,56 @@ server <- function(input, output,session) {
     )
   })
   
+  surv_data <- reactive(an_prep(dig))
+  
+  km_fit <- reactive({
+    req(input$km_ep, input$km_strata)
+    run_km(
+      surv_data(),
+      an_endpoints[[input$km_ep]],
+      input$km_strata,
+      isTRUE(input$km_cum)
+    )
+  })
+  
+  output$km_plot <- renderPlot({
+    req(km_fit())
+    k <- km_fit()
+    p <- ggplot(k$data, aes(time / 365.25, estimate, colour = strata, fill = strata))
+    if (isTRUE(input$km_ci)) {
+      p <- p + geom_ribbon(
+        aes(ymin = conf.low, ymax = conf.high),
+        alpha = 0.15, colour = NA
+      )
+    }
+    p +
+      geom_step(linewidth = 1) +
+      scale_y_continuous(limits = c(0, 1), labels = scales::percent) +
+      labs(
+        x = "Years since randomization",
+        y = if (isTRUE(input$km_cum)) "% of patients with the event so far" else "% of patients still event-free",
+        title = input$km_ep, colour = NULL, fill = NULL
+      ) +
+      theme_minimal(base_size = 14) +
+      theme(legend.position = "bottom")
+  })
+  
+  output$km_caption <- renderText({
+    k <- km_fit()
+    txt <- sprintf("n = %d patients, %d events.", k$n, k$events)
+    if (!is.na(k$p)) {
+      txt <- paste(
+        txt,
+        sprintf("Log-rank p %s.", ifelse(k$p < 0.001, "< 0.001", sprintf("= %.3f", k$p)))
+      )
+    }
+    txt
+  })
+  
+  output$mort_table <- renderDT({
+    datatable(mortality_summary(surv_data()), rownames = FALSE, options = list(dom = "t"))
+  })
+  
   analysisServer("analysis", dig)
   
 }
@@ -500,6 +569,3 @@ server <- function(input, output,session) {
 
 shinyApp(ui = ui, server = server)
    
-
-
-

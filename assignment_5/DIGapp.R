@@ -7,6 +7,11 @@ library(shiny)
 library(labelled)
 library(plotly)
 library(shinydashboard)
+library(broom)
+library(stats)
+library(graphics)
+library(splines)
+source("data_analysis.R")
 
 
 # read in dig dataset, selecting columns
@@ -77,7 +82,9 @@ ui <- dashboardPage(
       id = "tabs",
       menuItem("General Info", tabName = "overview_tab", icon = icon("info-circle"), selected = TRUE),
       menuItem("Variable Interaction Plots", tabName = "plot_tab", icon = icon("chart-bar")),
-      menuItem("Filtered Data Table", tabName ="table_tab", icon = icon("table") )
+      menuItem("Filtered Data Table", tabName ="table_tab", icon = icon("table") ),
+      menuItem("Analysis Test", tabName = "analysis_tab", icon = icon("table-list")),
+      menuItem("Survival Analysis", tabName = "surv_tab", icon = icon("microscope"))
     ),
     hr(),
     conditionalPanel(

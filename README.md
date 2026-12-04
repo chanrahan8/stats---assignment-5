@@ -1,5 +1,6 @@
 # stats---assignment-5
 This is our submission of HDS5105 assignment 5, authored by Olga, Rujuta and Conor. 
+Run form repo: runGitHub("stats---assignment-5", "chanrahan8", subdir = "https://github.com/chanrahan8/stats---assignment-5")
 
 The app (found in assignment_5/DIGapp.R) contains multiple tabs for information/exploration about the DIG dataset and its contents are as follows:
 
